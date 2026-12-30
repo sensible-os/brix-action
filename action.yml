@@ -121,6 +121,16 @@ runs:
       shell: bash
       name: Update Guix
       if: ${{ inputs.pullAfterInstall == 'true' }}
+    # sudo keeps HOME on GitHub runners, so the root `guix pull` above leaves
+    # ~/.config/guix and ~/.cache/guix owned by root.  Hand them back to the
+    # runner user: later unprivileged guix commands (for example `guix home
+    # reconfigure` symlinking ~/.config/guix/channels.scm) are otherwise
+    # denied with "symlink: Permission denied".
+    - run: |
+        sudo chown -R "$(id -u):$(id -g)" "$HOME/.config/guix" "$HOME/.cache/guix" 2>/dev/null || true
+      shell: bash
+      name: Restore user ownership
+      if: ${{ inputs.pullAfterInstall == 'true' }}
     # Substitute newlines to work-around GitHubs single-line limitation.
     - run: |
         /var/guix/profiles/per-user/root/current-guix/bin/guix describe
