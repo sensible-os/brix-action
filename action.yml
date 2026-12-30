@@ -60,11 +60,11 @@ runs:
       shell: bash
       name: Set LANG
     - run: |
-        wget -nv https://github.com/Brix-OS/brix/releases/download/testing/brix-binary-testing.x86_64-linux.tar.xz -O brix-binary.x86_64-linux.tar.xz
+        wget -nv https://github.com/sensible-os/sensible/releases/download/testing/sensible-binary-testing.x86_64-linux.tar.xz -O sensible-binary.x86_64-linux.tar.xz
       shell: bash
       name: Download
     - run: |
-        sudo -- tar --extract --file "brix-binary.x86_64-linux.tar.xz" -C / --no-overwrite-dir
+        sudo -- tar --extract --file "sensible-binary.x86_64-linux.tar.xz" -C / --no-overwrite-dir
 
         /var/guix/profiles/per-user/root/current-guix/bin/guix describe
         
@@ -108,7 +108,16 @@ runs:
         EOF
       shell: bash
       name: Create channel file
-    - run: sudo /var/guix/profiles/per-user/root/current-guix/bin/guix pull --fallback -C ${{ runner.temp }}/channels.scm
+    # guix pull uses partial clones and GitHub's anonymous git transport is
+    # sometimes flaky (missing blob / promisor fetch).  Retry so a single
+    # transient failure does not kill the job.
+    - run: |
+        for i in 1 2 3 4 5; do
+          echo "guix pull attempt $i/5"
+          sudo /var/guix/profiles/per-user/root/current-guix/bin/guix pull --fallback -C ${{ runner.temp }}/channels.scm && exit 0
+          sleep 30
+        done
+        exit 1
       shell: bash
       name: Update Guix
       if: ${{ inputs.pullAfterInstall == 'true' }}
